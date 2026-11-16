@@ -11,6 +11,8 @@ import uuid
 from typing import Any, Callable
 
 from app.core.events import NullEmitter
+from app.core.tracing import enabled as tracing_enabled
+from app.core.tracing import reset_context, set_context
 from app.graphs.registry import TECHNIQUES
 
 Check = Callable[[dict[str, Any]], "tuple[bool, str]"]
@@ -168,6 +170,11 @@ async def run_case(case: dict[str, Any]) -> dict[str, Any]:
     started = time.perf_counter()
     result: dict[str, Any] = {}
     ok, note, error = False, "", ""
+    tokens = set_context(
+        technique=case["technique"],
+        user_id=str(params.get("user_id") or ""),
+        thread_id=thread_id,
+    )
     try:
         for turn in case["turns"]:
             result = await technique.runner(emitter, thread_id, turn, **params)
@@ -175,6 +182,8 @@ async def run_case(case: dict[str, Any]) -> dict[str, Any]:
     except Exception as exc:  # noqa: BLE001 - reported as a failed case
         error = f"{type(exc).__name__}: {exc}"
         note = error
+    finally:
+        reset_context(tokens)
     elapsed = int((time.perf_counter() - started) * 1000)
 
     return {
@@ -201,6 +210,7 @@ async def run_all() -> dict[str, Any]:
             "total": total,
             "score": round(passed / total, 3) if total else 0.0,
             "duration_ms": int((time.perf_counter() - started) * 1000),
+            "traced": tracing_enabled(),
         },
         "cases": results,
     }

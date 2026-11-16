@@ -12,9 +12,14 @@ ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     LAB_DATA_DIR=/app/data
 
+# Langfuse is opt-in, so its SDK is only baked in when asked for:
+#   docker compose build --build-arg WITH_TRACING=1
+ARG WITH_TRACING=0
+
 WORKDIR /app
-COPY backend/requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+COPY backend/requirements.txt backend/requirements-tracing.txt ./
+RUN pip install --no-cache-dir -r requirements.txt \
+    && if [ "$WITH_TRACING" = "1" ]; then pip install --no-cache-dir -r requirements-tracing.txt; fi
 
 COPY backend/ ./
 COPY --from=ui /ui/dist ./frontend/dist

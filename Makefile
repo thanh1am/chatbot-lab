@@ -1,11 +1,14 @@
 PY := python
 PORT := 8000
 
-.PHONY: install dev-backend dev-frontend build test eval docker clean
+.PHONY: install dev-backend dev-frontend build test eval docker clean tracing
 
 install:
 	cd backend && $(PY) -m pip install -r requirements-dev.txt
 	cd frontend && npm install
+
+tracing:
+	cd backend && $(PY) -m pip install -r requirements-tracing.txt
 
 dev-backend:
 	cd backend && $(PY) -m uvicorn app.main:app --reload --port $(PORT)

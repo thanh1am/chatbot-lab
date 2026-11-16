@@ -16,6 +16,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api import chat, rag, system
 from app.api import eval as eval_api
 from app.config import settings
+from app.core.tracing import flush as flush_tracing
 from app.rag import ensure_index
 from app.tools.database import ensure_db
 
@@ -25,6 +26,8 @@ async def lifespan(_: FastAPI):
     ensure_index()
     ensure_db()
     yield
+    # Short-lived processes would otherwise drop buffered Langfuse spans.
+    flush_tracing()
 
 
 app = FastAPI(

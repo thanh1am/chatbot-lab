@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 
 from app.config import settings
 from app.core.events import Emitter, encode
+from app.core.tracing import reset_context, set_context
 from app.graphs import hitl
 from app.graphs.registry import get_technique
 
@@ -85,13 +86,21 @@ async def chat_endpoint(request: ChatRequest) -> StreamingResponse:
             provider=settings.provider,
             model=settings.model,
         )
-        result = await technique.runner(
-            emitter,
-            thread_id,
-            request.message,
+        tokens = set_context(
+            technique=technique.id,
             user_id=request.user_id,
-            **request.params,
+            thread_id=thread_id,
         )
+        try:
+            result = await technique.runner(
+                emitter,
+                thread_id,
+                request.message,
+                user_id=request.user_id,
+                **request.params,
+            )
+        finally:
+            reset_context(tokens)
         if result.get("paused"):
             await emitter.emit("approval_required", result.get("interrupt") or {})
             await emitter.send("final", text="", meta=result.get("meta", {}), paused=True, thread_id=thread_id)
@@ -121,7 +130,11 @@ async def resume_endpoint(request: ResumeRequest) -> StreamingResponse:
             model=settings.model,
             resumed=True,
         )
-        result = await hitl.resume(emitter, request.thread_id, approved=request.approved)
+        tokens = set_context(technique="hitl", user_id=request.user_id, thread_id=request.thread_id)
+        try:
+            result = await hitl.resume(emitter, request.thread_id, approved=request.approved)
+        finally:
+            reset_context(tokens)
         await emitter.send(
             "final",
             text=result.get("text", ""),

@@ -1,6 +1,9 @@
 services:
   lab:
-    build: .
+    build:
+      context: .
+      args:
+        WITH_TRACING: ${WITH_TRACING:-0}
     ports:
       - "8000:8000"
     environment:
@@ -9,6 +12,9 @@ services:
       LLM_URL: ${LLM_URL:-}
       LLM_API_KEY: ${LLM_API_KEY:-}
       LLM_MODEL: ${LLM_MODEL:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+      LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
       LAB_DATA_DIR: /app/data
     volumes:
       - lab-data:/app/data

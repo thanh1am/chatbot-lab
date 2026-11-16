@@ -8,12 +8,20 @@ from langchain_core.messages import BaseMessage, HumanMessage
 
 from app.core.events import Emitter, emit
 from app.core.text import message_text, truncate
+from app.core.tracing import tracing_config
 
 
 def make_config(thread_id: str, emitter: Emitter, **extra: Any) -> dict[str, Any]:
-    """LangGraph config carrying the thread id and the emit callable."""
+    """LangGraph config carrying the thread id, the emit callable and tracing.
+
+    Tracing lives here on purpose: this is the one function every graph calls,
+    so Langfuse support never leaks into the twelve graph modules. With tracing
+    disabled `tracing_config` returns `{}` and the config is unchanged.
+    """
     configurable: dict[str, Any] = {"thread_id": thread_id, "emit": emitter.emit, **extra}
-    return {"configurable": configurable, "recursion_limit": 30}
+    config: dict[str, Any] = {"configurable": configurable, "recursion_limit": 30}
+    config.update(tracing_config(thread_id, str(extra.get("user_id") or "")))
+    return config
 
 
 def last_human_text(messages: list[BaseMessage]) -> str:

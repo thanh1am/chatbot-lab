@@ -109,11 +109,51 @@ checkpointer và structured output hoạt động y hệt model thật.
 
 Vì `EventSource` không POST được, frontend đọc `ReadableStream` và tự parse khung `event:`/`data:`.
 
+## Observability — Langfuse
+
+Tracing là **opt-in**: không có key thì không import SDK, không gắn callback, không gọi mạng —
+graph chạy y như trước. Bật bằng hai biến môi trường:
+
+```powershell
+cd backend
+pip install -r requirements-tracing.txt
+
+# trong .env
+LANGFUSE_PUBLIC_KEY=pk-lf-...
+LANGFUSE_SECRET_KEY=sk-lf-...
+# LANGFUSE_BASE_URL=https://cloud.langfuse.com   # hoặc instance self-host
+```
+
+Mỗi request thành một trace, và vì hook nằm ở `make_config` (hàm mà cả 12 graph đều gọi),
+không graph nào phải biết tới Langfuse:
+
+```
+chatbot-lab/<technique>               trace name, tag = chatbot-lab + technique:<id>
+└── LangGraph                         root span của graph
+    ├── <node>                        một span cho mỗi node (assistant, critic, retrieve…)
+    │   └── ChatModel                 generation: prompt, completion, token usage
+    └── _route                        span của conditional edge
+```
+
+| Thuộc tính | Lấy từ |
+|---|---|
+| trace name | `chatbot-lab/{technique}` |
+| session | `thread_id` (mọi lượt của cùng hội thoại gom vào một session) |
+| user | `user_id` của request (memory/eval truyền riêng) |
+| tags | `chatbot-lab`, `technique:{id}` |
+
+Eval cũng được trace: mỗi case chạy với tag `technique:<id>` và user riêng, nên so sánh
+"case nào tốn bao nhiêu token" làm được ngay trong Langfuse. `GET /api/health` trả
+`tracing: {enabled, installed, host}` để biết cấu hình có ăn hay không, và span được flush
+trong `lifespan` shutdown để tiến trình ngắn không mất dữ liệu.
+
+Không muốn phụ thuộc dịch vụ ngoài? Cứ để trống key — UI đã có trace panel riêng cho từng bước.
+
 ## API
 
 | Method | Path | Mô tả |
 |---|---|---|
-| GET | `/api/health` | trạng thái provider + RAG index |
+| GET | `/api/health` | trạng thái provider + RAG index + tracing |
 | GET | `/api/techniques` | catalogue cho sidebar |
 | POST | `/api/chat` | chat streaming (`technique`, `message`, `thread_id`) |
 | POST | `/api/chat/resume` | duyệt/từ chối một `interrupt` (HITL) |
@@ -143,11 +183,11 @@ Ví dụ tính chất được kiểm tra: calculator trả đúng `84`, RAG có
 
 ```powershell
 cd backend
-python -m pytest            # 33 test, chạy trên mock, ~5s
+python -m pytest            # 39 test, chạy trên mock, ~5s
 ```
 
-Test phủ: safe math evaluator, SQL guard, retriever, cả 12 graph, và các endpoint chính qua
-ASGI transport.
+Test phủ: safe math evaluator, SQL guard, retriever, cả 12 graph, tracing opt-in, và các
+endpoint chính qua ASGI transport.
 
 ## Cấu trúc
 
@@ -155,7 +195,7 @@ ASGI transport.
 backend/
   app/
     api/          # chat (SSE), rag, eval, system
-    core/         # events, text utils, long-term memory
+    core/         # events, text utils, long-term memory, tracing
     graphs/       # 12 kỹ thuật + registry
     llm/          # BaseChatModel mock, provider factory, stream helpers
     tools/        # calculator, search, sqlite, email, weather
@@ -177,12 +217,18 @@ frontend/
 - **Checkpointer in-memory**: restart là mất thread. Production dùng `SqliteSaver`/Postgres.
 - **Guardrails là regex/heuristic** để minh hoạ kiến trúc, không phải classifier đã train.
 - **Search tool offline**: thay `INDEX` bằng Tavily/SerpAPI là xong.
+- **Langfuse là tuỳ chọn**: chỉ bật khi có key, và chỉ bật thì SDK mới được import. Trace
+  trong UI (event `step`/`tool`/`guardrail`) vẫn hoạt động độc lập, không cần dịch vụ ngoài.
 
 ## Docker
 
 ```powershell
 docker compose up --build
 # http://localhost:8000
+
+# kèm SDK Langfuse trong image
+$env:WITH_TRACING="1"; docker compose build; docker compose up
 ```
 
-Ảnh multi-stage: build frontend bằng Node, copy `dist` sang image Python.
+Ảnh multi-stage: build frontend bằng Node, copy `dist` sang image Python. SDK tracing mặc định
+không được cài (`WITH_TRACING=0`), đúng với triết lý opt-in ở trên.

@@ -6,6 +6,7 @@ from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
+from app.core.tracing import enabled as tracing_enabled
 from app.eval.runner import CASES, run_all, run_case
 
 router = APIRouter(prefix="/api/eval", tags=["eval"])
@@ -34,6 +35,7 @@ async def run(technique: str | None = None) -> dict[str, Any]:
                 "total": 1,
                 "score": 1.0 if result["passed"] else 0.0,
                 "duration_ms": result["latency_ms"],
+                "traced": tracing_enabled(),
             },
             "cases": [result],
         }

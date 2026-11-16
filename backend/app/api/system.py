@@ -8,6 +8,7 @@ from fastapi import APIRouter, HTTPException
 
 from app.config import settings
 from app.core.memory import store
+from app.core.tracing import status as tracing_status
 from app.graphs.registry import GROUPS, list_techniques
 from app.rag import retriever
 
@@ -22,6 +23,7 @@ async def health() -> dict[str, Any]:
         "model": settings.model,
         "mock": settings.is_mock,
         "rag": retriever.stats(),
+        "tracing": tracing_status(),
     }
 
 

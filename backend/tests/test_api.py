@@ -18,6 +18,7 @@ async def test_health_reports_mock_provider() -> None:
     body = response.json()
     assert body["status"] == "ok"
     assert body["mock"] is True
+    assert body["tracing"]["enabled"] is False
 
 
 async def test_techniques_catalogue_is_complete() -> None:
