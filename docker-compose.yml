@@ -1,0 +1,22 @@
+services:
+  lab:
+    build: .
+    ports:
+      - "8000:8000"
+    environment:
+      # Defaults to offline mock mode. Point it at any OpenAI-compatible endpoint.
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      LLM_URL: ${LLM_URL:-}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-}
+      LAB_DATA_DIR: /app/data
+    volumes:
+      - lab-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health')"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  lab-data:
