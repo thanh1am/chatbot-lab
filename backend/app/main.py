@@ -51,6 +51,13 @@ app.include_router(rag.router)
 app.include_router(eval_api.router)
 
 # Serve the built frontend when it exists (single-process deployment).
-_dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+# In development the repo layout is `backend/app/main.py` -> parents[2] is the
+# repo root. In the Docker image the backend is flattened under /app, so the
+# frontend lives one level closer. Check both so neither layout breaks.
+_dist_candidates = (
+    Path(__file__).resolve().parents[2] / "frontend" / "dist",
+    Path(__file__).resolve().parents[1] / "frontend" / "dist",
+)
+_dist = next((path for path in _dist_candidates if path.exists()), _dist_candidates[0])
 if _dist.exists():
     app.mount("/", StaticFiles(directory=str(_dist), html=True), name="ui")

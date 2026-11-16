@@ -36,15 +36,16 @@ LangGraph graph riêng, dùng chung một giao thức streaming, một model lay
 
 ## Quickstart
 
-### 1. Backend
+### 1. Backend (dùng uv)
 
 ```powershell
 cd backend
-python -m venv .venv
-.venv\Scripts\Activate.ps1
-pip install -r requirements-dev.txt
-python -m uvicorn app.main:app --reload --port 8000
+uv sync                  # cài dependencies, tạo .venv
+uv run uvicorn app.main:app --reload --port 8000
 ```
+
+`uv sync` đọc `pyproject.toml` + `uv.lock`, nên mọi máy đều đúng phiên bản. Muốn thêm Langfuse:
+`uv sync --extra tracing`.
 
 ### 2. Frontend
 
@@ -60,7 +61,7 @@ Mở http://localhost:5173. Vite proxy `/api` sang cổng 8000.
 
 ```powershell
 cd frontend ; npm run build
-cd ..\backend ; python -m uvicorn app.main:app --port 8000
+cd ..\backend ; uv run uvicorn app.main:app --port 8000
 ```
 
 Backend tự mount `frontend/dist` tại `/` nếu thư mục tồn tại.
@@ -116,7 +117,7 @@ graph chạy y như trước. Bật bằng hai biến môi trường:
 
 ```powershell
 cd backend
-pip install -r requirements-tracing.txt
+uv sync --extra tracing
 
 # trong .env
 LANGFUSE_PUBLIC_KEY=pk-lf-...
@@ -183,7 +184,7 @@ Ví dụ tính chất được kiểm tra: calculator trả đúng `84`, RAG có
 
 ```powershell
 cd backend
-python -m pytest            # 39 test, chạy trên mock, ~5s
+uv run pytest            # 39 test, chạy trên mock, ~10s
 ```
 
 Test phủ: safe math evaluator, SQL guard, retriever, cả 12 graph, tracing opt-in, và các
@@ -193,6 +194,8 @@ endpoint chính qua ASGI transport.
 
 ```
 backend/
+  pyproject.toml   # dependencies + extras (tracing, ollama) + dev group
+  uv.lock          # pinned resolution
   app/
     api/          # chat (SSE), rag, eval, system
     core/         # events, text utils, long-term memory, tracing
@@ -230,5 +233,7 @@ docker compose up --build
 $env:WITH_TRACING="1"; docker compose build; docker compose up
 ```
 
-Ảnh multi-stage: build frontend bằng Node, copy `dist` sang image Python. SDK tracing mặc định
-không được cài (`WITH_TRACING=0`), đúng với triết lý opt-in ở trên.
+Ảnh multi-stage: build frontend bằng Node, copy `dist` sang image Python. Python stage
+dùng base image `ghcr.io/astral-sh/uv:python3.12-bookworm-slim` và cài dependencies từ
+`uv.lock`, nên build reproducible và không cần `pip`. SDK tracing mặc định không được
+cài (`WITH_TRACING=0`), đúng với triết lý opt-in ở trên.

@@ -1,3 +1,0 @@
-# Optional: Langfuse tracing (see "Observability" in README).
-# Without these keys the app runs exactly as before, with no network calls.
-langfuse>=3.0
