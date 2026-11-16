@@ -75,7 +75,7 @@ Copy `.env.example` → `.env` ở thư mục gốc. Không có `.env` thì app 
 LLM_PROVIDER=openai
 LLM_URL=http://127.0.0.1:8000/v1/
 LLM_API_KEY=dummy
-LLM_MODEL=Qwen3.5-122B-A10B
+LLM_MODEL=your-model-name
 ```
 
 Các provider khác:
